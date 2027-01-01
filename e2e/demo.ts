@@ -17,7 +17,7 @@ const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javas
 const SELF = 'http://localhost:4830'
 const server = createServer(async (request, response) => {
   const path = new URL(request.url!, SELF).pathname
-  if (path === '/') return response.setHeader('content-type', 'text/html').end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><iframe sandbox="allow-scripts allow-forms allow-popups" src="/some/folder/index.html" style="border:0;width:100vw;height:100vh;display:block"></iframe>')
+  if (path === '/') return response.setHeader('content-type', 'text/html').end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><iframe sandbox="allow-scripts allow-forms allow-popups" src="/some/folder/index.html${new URL(request.url!, SELF).searchParams.has('shared') ? '#p-slipons' : ''}" style="border:0;width:100vw;height:100vh;display:block"></iframe>`)
   const file = normalize(path.replace('/some/folder', ''))
   try {
     const data = await readFile(join(root, file))
@@ -38,14 +38,14 @@ setTimeout(() => {
   process.exit(1)
 }, 60_000).unref()
 
-async function open(device: object) {
+async function open(device: object, address = '/') {
   const page = await (await browser.newContext(device)).newPage()
   page.setDefaultTimeout(8000)
   page.on('pageerror', (error: Error) => problems.push(error.message))
   page.on('console', (m: { type(): string; text(): string }) => m.type() === 'error' && problems.push(m.text().slice(0, 300)))
   page.on('response', (r: { status(): number; url(): string }) => r.status() >= 400 && !r.url().endsWith('favicon.ico') && problems.push(`${r.status()} ${r.url()}`))
   page.on('request', (r: { url(): string }) => !/^(http:\/\/localhost:4830|blob:|data:)/.test(r.url()) && problems.push(`asked ${r.url()}`))
-  await page.goto(SELF)
+  await page.goto(SELF + address)
   const app = page.frames()[1]
   const look = async (name: string) => {
     step = name
@@ -140,8 +140,14 @@ async function desk() {
   await app.getByText('TLV9P3F8GA').waitFor({ state: 'detached' })
 }
 
+/** Somebody is sent a link to one product. */
+async function shared() {
+  const { app } = await open({ viewport: { width: 390, height: 844 } }, '/?shared')
+  await app.getByRole('heading', { name: STOCK.find((sample) => sample.id === 'slipons')!.title }).waitFor()
+}
+
 try {
-  await Promise.all([phone(), desk()])
+  await Promise.all([phone(), desk(), shared()])
   assert.deepEqual(problems, [], 'the browser reported errors')
   console.log('Demo walk-through passed')
 } catch (error) {
