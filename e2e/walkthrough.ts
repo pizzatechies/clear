@@ -73,7 +73,7 @@ async function check(page: any, name: string) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.equal(overflow, 0, `${name} scrolls sideways by ${overflow}px`)
   assert.equal(await page.locator('footer .credit a').getAttribute('href'), CREDIT.url, `${name} has no credit link`)
-  await page.screenshot({ path: `${shots}${name}.png`, fullPage: true })
+  await page.screenshot({ animations: 'disabled', path: `${shots}${name}.png`, fullPage: true })
 }
 
 async function signUp(page: any, name: string, phone: string) {
