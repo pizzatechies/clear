@@ -8,6 +8,8 @@ import type { Config } from './config.ts'
 import type { Db } from './db.ts'
 import { HttpError } from './http.ts'
 import type { Mpesa } from './mpesa.ts'
+import { photoRoutes } from './photos.ts'
+import { productRoutes } from './products.ts'
 
 export type Deps = { config: Config; db: Db; mpesa?: Mpesa; logger?: boolean }
 
@@ -53,6 +55,10 @@ export async function buildApp({ config, db, logger = true }: Deps) {
   await app.register(cookie)
   await app.register(rateLimit, { global: false })
 
+  app.addHook('onSend', async (request, reply) => {
+    if (request.url.startsWith('/api/')) reply.header('cache-control', 'no-store')
+  })
+
   app.get('/api/health', async () => {
     await db.query('select 1')
     return { ok: true }
@@ -66,6 +72,8 @@ export async function buildApp({ config, db, logger = true }: Deps) {
   }))
 
   accountRoutes(app, { db, config })
+  photoRoutes(app, { db })
+  productRoutes(app, { db })
 
   app.setNotFoundHandler((_request, reply) => reply.status(404).send({ error: 'Not found' }))
 
