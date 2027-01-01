@@ -3,17 +3,21 @@ import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
 import Fastify, { type FastifyError } from 'fastify'
+import { adminRoutes } from './admin.ts'
 import { accountRoutes, ensureAdmin } from './auth.ts'
 import type { Config } from './config.ts'
 import type { Db } from './db.ts'
 import { HttpError } from './http.ts'
-import type { Mpesa } from './mpesa.ts'
+import { createMpesa, type Mpesa } from './mpesa.ts'
+import { paymentRoutes } from './payments.ts'
 import { photoRoutes } from './photos.ts'
 import { productRoutes } from './products.ts'
 
 export type Deps = { config: Config; db: Db; mpesa?: Mpesa; logger?: boolean }
 
-export async function buildApp({ config, db, logger = true }: Deps) {
+export async function buildApp({ config, db, logger = true, ...deps }: Deps) {
+  const mpesa = deps.mpesa ?? (config.mpesa ? createMpesa(config.mpesa, config.publicUrl) : null)
+
   const app = Fastify({
     logger: logger && { level: 'info', redact: ['req.headers.authorization', 'req.headers.cookie'] },
     // Hosts such as Render and Railway sit in front of the server as one proxy. Anything further out is hearsay.
@@ -66,7 +70,7 @@ export async function buildApp({ config, db, logger = true }: Deps) {
 
   app.get('/api/config', async () => ({
     pricePerDay: config.pricePerDay,
-    payments: config.mpesa ? { mode: 'stk' } : config.manual ? { mode: 'manual', ...config.manual } : { mode: 'off' },
+    payments: mpesa ? { mode: 'stk' } : config.manual ? { mode: 'manual', ...config.manual } : { mode: 'off' },
     supportPhone: config.supportPhone,
     androidUrl: config.androidUrl,
   }))
@@ -74,6 +78,8 @@ export async function buildApp({ config, db, logger = true }: Deps) {
   accountRoutes(app, { db, config })
   photoRoutes(app, { db })
   productRoutes(app, { db })
+  paymentRoutes(app, { db, config, mpesa })
+  adminRoutes(app, { db })
 
   app.setNotFoundHandler((_request, reply) => reply.status(404).send({ error: 'Not found' }))
 
