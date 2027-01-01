@@ -80,8 +80,13 @@ For each new version, raise `versionCode` and `versionName` in `android/app/buil
 
 - **Payments:** approve or refuse codes typed in by hand, and look back at past payments.
 - **Reports:** listings people have flagged. Take one down, or say it is fine.
+  You can also take down any listing, or put one back, from the listing's own page.
 - **People:** find anyone by name, shop or phone. Mark a seller verified, block an account, or make a password reset
   code. Send a code only to the phone number on the account.
+
+Change your admin password on the Account page. Changing `ADMIN_PASSWORD` in your host's settings later does nothing. If you
+forget it, set `ADMIN_PHONE` to a different number and restart: that number becomes an admin with the password in
+`ADMIN_PASSWORD`.
 
 ## Working on the code
 

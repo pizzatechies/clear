@@ -115,14 +115,18 @@ export function adminRoutes(app: FastifyInstance, { db }: { db: Db }) {
       return { ok: true }
     })
 
-    for (const [action, status] of [['remove', 'removed'], ['restore', 'active']] as const) {
-      admin.post(`/api/admin/products/:id/${action}`, async (request) => {
-        const id = parseId(request.params)
-        const rows = await db.query('update products set status = $2 where id = $1 returning id', [id, status])
-        if (!rows.length) throw new HttpError(404, 'Listing not found')
-        if (status === 'removed') await db.query('update reports set resolved_at = now() where product_id = $1 and resolved_at is null', [id])
-        return { ok: true }
-      })
-    }
+    admin.post('/api/admin/products/:id/remove', async (request) => {
+      const id = parseId(request.params)
+      const rows = await db.query(`update products set status = 'removed' where id = $1 returning id`, [id])
+      if (!rows.length) throw new HttpError(404, 'Listing not found')
+      await db.query('update reports set resolved_at = now() where product_id = $1 and resolved_at is null', [id])
+      return { ok: true }
+    })
+
+    admin.post('/api/admin/products/:id/restore', async (request) => {
+      const rows = await db.query(`update products set status = 'active' where id = $1 and status = 'removed' returning id`, [parseId(request.params)])
+      if (!rows.length) throw new HttpError(409, 'This listing has not been taken down')
+      return { ok: true }
+    })
   })
 }

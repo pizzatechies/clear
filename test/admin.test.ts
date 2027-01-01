@@ -145,3 +145,10 @@ test('people can be found by name or phone, and the summary counts them', async 
   expect(body).toMatchObject({ people: expect.any(Number), sellers: expect.any(Number), listings: expect.any(Number), subscribers: expect.any(Number), openReports: expect.any(Number) })
   expect(body.earned).toBeGreaterThanOrEqual(150)
 })
+
+test('putting back a listing that was never taken down does not reopen a sold one', async () => {
+  const { seller, id } = await listing()
+  await seller.post(`/api/products/${id}/status`, { status: 'sold' })
+  expect((await admin.post(`/api/admin/products/${id}/restore`)).status).toBe(409)
+  expect((await t.guest.get(`/api/products/${id}`)).status).toBe(404)
+})

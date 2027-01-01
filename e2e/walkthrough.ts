@@ -195,7 +195,8 @@ async function paidInTheApp() {
 }
 
 async function paidByCode() {
-  const { open, close } = await serve(4812, { PAY_TILL: '555123', PAY_NAME: 'Clear Market' })
+  const { t, open, close } = await serve(4812, { PAY_TILL: '555123', PAY_NAME: 'Clear Market' })
+  await moreStock(t)
   const buyer = await open(PHONE)
   await buyer.goto('/subscribe')
   await buyer.getByRole('link', { name: 'Create an account to pay' }).click()
@@ -218,6 +219,15 @@ async function paidByCode() {
   await admin.getByRole('button', { name: 'People' }).click()
   await admin.getByText('Halima').waitFor()
   await check(admin, 'desk-admin-people')
+  await admin.goto('/')
+  await admin.getByRole('link', { name: /Plastic basins/ }).first().click()
+  await admin.getByRole('button', { name: 'Take down' }).click()
+  await admin.getByText('Taken down. Buyers cannot see it.').waitFor()
+  await check(admin, 'desk-admin-listing')
+  assert.equal((await t.guest.get('/api/products?q=basins')).body.total, 0)
+  await admin.getByRole('button', { name: 'Put it back' }).click()
+  await admin.getByRole('button', { name: 'Take down' }).waitFor()
+  assert.equal((await t.guest.get('/api/products?q=basins')).body.total, 1)
   await buyer.getByText('Paid. You’re in.').waitFor({ timeout: 15_000 })
   await close()
 }

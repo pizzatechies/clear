@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { CATEGORIES, CONDITIONS, REPORT_REASONS, SELLER_KINDS } from '../../shared/catalog.ts'
-import { api, photoUrl, SITE_URL, useData } from '../api.ts'
+import { api, type ApiError, photoUrl, SITE_URL, useData } from '../api.ts'
 import { Field, FormError, Options, useSubmit } from '../components/Form.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { Loading, Problem, useTitle } from '../components/Page.tsx'
@@ -13,6 +13,7 @@ import type { Product as ProductType } from '../types.ts'
 
 export function Product() {
   const { id } = useParams()
+  const { user } = useSession()
   const { data: product, error, reload } = useData<ProductType>(`/api/products/${id}`)
   useTitle(product?.title ?? 'Listing')
   if (error && !product) {
@@ -36,6 +37,7 @@ export function Product() {
             <Link to={`/sell/edit/${product.id}`}>Edit it</Link>
           </p>
         )}
+        {user?.isAdmin && !product.mine && <AdminPanel product={product} onChange={reload} />}
         <h1>{product.title}</h1>
         <PriceTag price={price} original={originalPrice} large />
         <p className="saving">
@@ -114,6 +116,20 @@ function SellerPanel({ product }: { product: ProductType }) {
       </div>
       <p className="small">See the stock before you pay. Clear does not handle money between you and the seller.</p>
     </section>
+  )
+}
+
+function AdminPanel({ product, onChange }: { product: ProductType; onChange: () => void }) {
+  const [problem, setProblem] = useState<string>()
+  const act = (action: 'remove' | 'restore') =>
+    api(`/api/admin/products/${product.id}/${action}`, { method: 'POST' }).then(onChange, (error: ApiError) => setProblem(error.message))
+  const down = product.status === 'removed'
+  return (
+    <div className="notice admin-panel">
+      <p>{down ? 'Taken down. Buyers cannot see it.' : 'You are an admin, so you can take this listing down.'}</p>
+      {down ? <button className="button" onClick={() => act('restore')}>Put it back</button> : <button className="button danger" onClick={() => act('remove')}>Take down</button>}
+      {problem && <p className="field-error" role="alert">{problem}</p>}
+    </div>
   )
 }
 

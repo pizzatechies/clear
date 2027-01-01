@@ -200,6 +200,8 @@ button:disabled { cursor: default; opacity: 0.55; }
 
 .seller { display: grid; gap: 10px; width: 100%; padding: 18px; border: 2px solid var(--ink); border-radius: 8px; background: var(--paper); }
 .seller h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.admin-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.admin-panel p { margin: 0; }
 .verified { display: inline-flex; align-items: center; gap: 4px; color: var(--go); font-size: 1rem; }
 .masked { display: flex; align-items: center; gap: 10px; font: 700 1.9rem/1 var(--card); letter-spacing: 0.04em; color: #7d6f8c; }
 .contact { display: grid; gap: 8px; }
