@@ -10,7 +10,7 @@ const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://clear:clear@local
 export const ADMIN = { phone: '0700000001', password: 'admin-password-1' }
 
 /** A real server on its own throwaway database. */
-export async function startApp(opts: { env?: Record<string, string>; mpesa?: Mpesa } = {}) {
+export async function startApp(opts: { env?: Record<string, string>; mpesa?: Mpesa; webDir?: string } = {}) {
   const name = `clear_t_${randomBytes(6).toString('hex')}`
   const root = new pg.Client({ connectionString: ADMIN_URL })
   await root.connect()
@@ -27,7 +27,7 @@ export async function startApp(opts: { env?: Record<string, string>; mpesa?: Mpe
   })
   const db = createDb(config.databaseUrl)
   await migrate(db)
-  const app = await buildApp({ config, db, mpesa: opts.mpesa, logger: false })
+  const app = await buildApp({ config, db, mpesa: opts.mpesa, webDir: opts.webDir, logger: false })
   await app.ready()
 
   let nextPhone = 712_000_000
@@ -57,6 +57,7 @@ export async function startApp(opts: { env?: Record<string, string>; mpesa?: Mpe
       await db.query(`update users set access_until = now() + make_interval(days => $2) where id = $1`, [client.id, days])
     },
     async close() {
+      app.server.closeAllConnections()
       await app.close()
       await db.close()
       await root.query(`drop database ${name} with (force)`)

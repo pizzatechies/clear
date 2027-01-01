@@ -14,7 +14,7 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "node e2e/walkthrough.mjs"
+    "e2e": "vite build && node e2e/walkthrough.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
@@ -30,6 +30,8 @@
   "devDependencies": {
     "@capacitor/app": "^9.0.3",
     "@capacitor/core": "^9.2.1",
+    "@fontsource-variable/sofia-sans": "^6.0.1",
+    "@fontsource-variable/sofia-sans-extra-condensed": "^6.0.1",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
@@ -41,5 +43,8 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "glob": "^15.0.21"
   }
 }

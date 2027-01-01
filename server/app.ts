@@ -9,13 +9,14 @@ import type { Config } from './config.ts'
 import type { Db } from './db.ts'
 import { HttpError } from './http.ts'
 import { createMpesa, type Mpesa } from './mpesa.ts'
+import { pageRoutes } from './pages.ts'
 import { paymentRoutes } from './payments.ts'
 import { photoRoutes } from './photos.ts'
 import { productRoutes } from './products.ts'
 
-export type Deps = { config: Config; db: Db; mpesa?: Mpesa; logger?: boolean }
+export type Deps = { config: Config; db: Db; mpesa?: Mpesa; webDir?: string; logger?: boolean }
 
-export async function buildApp({ config, db, logger = true, ...deps }: Deps) {
+export async function buildApp({ config, db, webDir, logger = true, ...deps }: Deps) {
   const mpesa = deps.mpesa ?? (config.mpesa ? createMpesa(config.mpesa, config.publicUrl) : null)
 
   const app = Fastify({
@@ -80,6 +81,7 @@ export async function buildApp({ config, db, logger = true, ...deps }: Deps) {
   productRoutes(app, { db })
   paymentRoutes(app, { db, config, mpesa })
   adminRoutes(app, { db })
+  if (webDir) await pageRoutes(app, { db, config, webDir })
 
   app.setNotFoundHandler((_request, reply) => reply.status(404).send({ error: 'Not found' }))
 

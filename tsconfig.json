@@ -17,5 +17,5 @@
     "noUnusedParameters": true,
     "resolveJsonModule": true
   },
-  "include": ["server", "shared", "web", "test", "vite.config.ts"]
+  "include": ["server", "shared", "web", "test", "e2e", "vite.config.ts"]
 }
