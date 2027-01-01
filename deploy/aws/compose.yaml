@@ -1,0 +1,33 @@
+# Clear on one server: the app, its database, and Caddy, which gets and renews the https certificate.
+name: clear
+x-service: &service
+  restart: unless-stopped
+  logging: { driver: json-file, options: { max-size: 10m, max-file: '3' } }
+services:
+  https:
+    <<: *service
+    image: caddy:2
+    # Waits for the DNS record. Asking for a certificate before it exists makes the next try hours away.
+    command: ['sh', '-c', 'until getent hosts "$$ADDRESS"; do sleep 20; done; exec caddy run --config /etc/caddy/Caddyfile']
+    environment: { ADDRESS: '${ADDRESS:?}' }
+    ports: ['80:80', '443:443']
+    volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro', 'certificates:/data']
+    depends_on:
+      app: { condition: service_healthy }
+  app:
+    <<: *service
+    build: ../..
+    env_file: /etc/clear/clear.env
+    environment: { DATABASE_URL: 'postgres://clear:${POSTGRES_PASSWORD:?}@db:5432/clear' }
+    healthcheck: { test: ['CMD', 'node', '-e', "fetch('http://localhost:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"], interval: 5s, retries: 24 }
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    <<: *service
+    image: postgres:16
+    environment: { POSTGRES_USER: clear, POSTGRES_DB: clear, POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?}' }
+    volumes: ['data:/var/lib/postgresql/data']
+    healthcheck: { test: ['CMD', 'pg_isready', '-U', 'clear'], interval: 2s, retries: 30 }
+volumes:
+  data:
+  certificates:

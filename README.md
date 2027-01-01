@@ -10,7 +10,21 @@ Developed and powered by [Pizza Technologies](https://pizzatechnologies.dpdns.or
 
 ## Put it online
 
-You need a server that runs the `Dockerfile` and a PostgreSQL database. Two hosts are ready to go:
+You need a server that runs the `Dockerfile` and a PostgreSQL database. Three hosts are prepared:
+
+**AWS.** One Lightsail server with the app, its database, daily backups and an https address. It costs $12 a month for the small size,
+plus $0.05 a month for each GB of backups.
+
+1. Sign in to the [AWS console](https://console.aws.amazon.com) and choose the Frankfurt region. Lightsail is not offered in Cape Town.
+2. Open CloudFormation, then Create stack, With new resources, Upload a template file, and choose
+   [deploy/aws/clear.yaml](deploy/aws/clear.yaml).
+3. Name the stack `clear`, fill in your web address, admin phone and password, help number and till, then create it.
+4. When it finishes, the Outputs tab shows a number such as `3.120.0.10`. In your domain's DNS settings, add an A record for your
+   web address with that number. The site opens a few minutes later.
+
+To move to the newest version, open the server in Lightsail, choose Connect using SSH, and run `sudo clear-update`. To change a setting or
+add your M-Pesa keys, edit `/etc/clear/clear.env` there first (`sudo nano /etc/clear/clear.env`), then run the same command. Deleting the stack
+leaves the server and its data in place, still charged for, until you delete them in Lightsail.
 
 **Render.** New, then Blueprint, then choose this repository. Render reads `render.yaml`, creates the app and the
 database, and asks for your admin phone, password and till number. The plans in that file are paid. On Render's free

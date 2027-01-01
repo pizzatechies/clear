@@ -1,0 +1,107 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Clear on one Amazon Lightsail server, with its database, daily backups and an https address.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: Your website }
+        Parameters: [Address, Size]
+      - Label: { default: Your admin account }
+        Parameters: [AdminPhone, AdminPassword, SupportPhone]
+      - Label: { default: Where buyers pay KSh 50 }
+        Parameters: [PayTill, PayName]
+    ParameterLabels:
+      Address: { default: Web address }
+      Size: { default: Server size }
+      AdminPhone: { default: Admin phone }
+      AdminPassword: { default: Admin password }
+      SupportPhone: { default: Help number on WhatsApp }
+      PayTill: { default: M-Pesa till number }
+      PayName: { default: Name M-Pesa shows for the till }
+
+Parameters:
+  Address:
+    Type: String
+    Default: clear.pizzatechnologies.dpdns.org
+    Description: A name on a domain you control. You point it at the server once the server exists.
+    AllowedPattern: '[a-z0-9-]+(\.[a-z0-9-]+)+'
+    ConstraintDescription: Write only the name, such as clear.example.com, without https.
+  Size:
+    Type: String
+    Default: small_3_0
+    AllowedValues: [small_3_0, medium_3_0, large_3_0]
+    Description: small is 2 GB of memory and enough to start with. medium is 4 GB, large is 8 GB.
+  AdminPhone:
+    Type: String
+    AllowedPattern: '(0|\+?254)[17][0-9]{8}'
+    ConstraintDescription: A Kenyan mobile number, such as 0712345678.
+  AdminPassword:
+    Type: String
+    NoEcho: true
+    MinLength: 10
+    MaxLength: 64
+    AllowedPattern: '[A-Za-z0-9_.@-]+'
+    Description: At least 10 characters. Letters, numbers and _ . @ - only.
+  SupportPhone:
+    Type: String
+    AllowedPattern: '(0|\+?254)[17][0-9]{8}'
+    ConstraintDescription: A Kenyan mobile number, such as 0712345678.
+  PayTill:
+    Type: String
+    AllowedPattern: '[0-9]{5,8}'
+    ConstraintDescription: The numbers of your till only.
+  PayName:
+    Type: String
+    AllowedPattern: '[A-Za-z0-9 .&-]{1,60}'
+
+Resources:
+  Server:
+    Type: AWS::Lightsail::Instance
+    # The stock, the people and the payments are on this server, so removing the stack leaves it running.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      InstanceName: clear
+      BlueprintId: ubuntu_24_04
+      BundleId: !Ref Size
+      AddOns:
+        - AddOnType: AutoSnapshot
+          Status: Enabled
+          AutoSnapshotAddOnRequest: { SnapshotTimeOfDay: '00:00' }
+      Networking:
+        Ports:
+          - { Protocol: tcp, FromPort: 80, ToPort: 80, Cidrs: [0.0.0.0/0], Ipv6Cidrs: ['::/0'] }
+          - { Protocol: tcp, FromPort: 443, ToPort: 443, Cidrs: [0.0.0.0/0], Ipv6Cidrs: ['::/0'] }
+          # Only the "Connect using SSH" button in the Lightsail console.
+          - { Protocol: tcp, FromPort: 22, ToPort: 22, CidrListAliases: [lightsail-connect] }
+      # Lightsail runs this with sh, once, when the server first starts.
+      UserData: !Sub |
+        mkdir -p /etc/clear && chmod 700 /etc/clear
+        cat > /etc/clear/clear.env <<'SETTINGS'
+        ADDRESS=${Address}
+        PUBLIC_URL=https://${Address}
+        ADMIN_PHONE=${AdminPhone}
+        ADMIN_PASSWORD=${AdminPassword}
+        SUPPORT_PHONE=${SupportPhone}
+        PAY_TILL=${PayTill}
+        PAY_NAME=${PayName}
+        SETTINGS
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get update && apt-get install -y git
+        git clone --depth 1 https://github.com/pizzatechies/clear /opt/clear
+        sh /opt/clear/deploy/aws/install.sh > /var/log/clear-install.log 2>&1
+  ServerIp:
+    Type: AWS::Lightsail::StaticIp
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      StaticIpName: clear
+      AttachedTo: !Ref Server
+
+Outputs:
+  Point:
+    Description: In your domain's DNS settings, add an A record for your web address with this number.
+    Value: !GetAtt ServerIp.IpAddress
+  Website:
+    Description: Opens once the DNS record is in place.
+    Value: !Sub https://${Address}
