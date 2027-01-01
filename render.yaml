@@ -1,0 +1,21 @@
+# Render blueprint: creates the web app and its database together.
+services:
+  - type: web
+    name: clear
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: clear-db, property: connectionString }
+      # Render asks for these when it creates the app. They are never stored in this repository.
+      - { key: ADMIN_PHONE, sync: false }
+      - { key: ADMIN_PASSWORD, sync: false }
+      - { key: SUPPORT_PHONE, sync: false }
+      - { key: PAY_TILL, sync: false }
+      - { key: PAY_NAME, sync: false }
+databases:
+  - name: clear-db
+    plan: basic-256mb
+    region: frankfurt

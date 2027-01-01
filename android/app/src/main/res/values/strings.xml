@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Clear</string>
+    <string name="title_activity_main">Clear</string>
+    <string name="package_name">org.dpdns.pizzatechnologies.clear</string>
+    <string name="custom_url_scheme">org.dpdns.pizzatechnologies.clear</string>
+</resources>

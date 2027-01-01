@@ -1,0 +1,11 @@
+.git
+.superpowers
+node_modules
+dist
+android
+docs
+e2e
+test
+.env*
+*.keystore
+*.jks

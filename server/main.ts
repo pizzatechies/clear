@@ -2,12 +2,13 @@ import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { buildApp } from './app.ts'
 import { loadConfig } from './config.ts'
-import { createDb, migrate } from './db.ts'
+import { createDb, migrate, waitForDb } from './db.ts'
 import { createMpesa } from './mpesa.ts'
 import { sweepPayments } from './payments.ts'
 
 const config = loadConfig(process.env)
 const db = createDb(config.databaseUrl)
+await waitForDb(db)
 await migrate(db)
 
 const webDir = fileURLToPath(new URL('../dist/web', import.meta.url))

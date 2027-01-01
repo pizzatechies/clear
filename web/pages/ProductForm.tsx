@@ -1,7 +1,7 @@
 import { type ChangeEvent, type Dispatch, type SetStateAction, useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { CATEGORIES, CONDITIONS, MAX_PHOTOS, percentOff } from '../../shared/catalog.ts'
-import { api, type ApiError, photoUrl, useData } from '../api.ts'
+import { api, type ApiError, IS_APP, photoUrl, useData } from '../api.ts'
 import { Field, FormError, Options, useSubmit } from '../components/Form.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { Loading, Problem, SignedIn, useTitle } from '../components/Page.tsx'
@@ -194,11 +194,21 @@ function Photos({ photos, setDraft, uploading, setUploading, error }: PhotosProp
         ))}
         {Array.from({ length: uploading }, (_, i) => <div key={i} className="photo-tile sending" role="status">Sending</div>)}
         {room > 0 && (
-          <label className="photo-add">
-            <Icon name="camera" size={28} />
-            <span>{photos.length ? 'Add more' : 'Add photos'}</span>
-            <input type="file" accept="image/*" multiple onChange={add} />
-          </label>
+          <>
+            {/* A browser offers the camera by itself. Inside the Android app it has to be asked for. */}
+            {IS_APP && (
+              <label className="photo-add">
+                <Icon name="camera" size={28} />
+                <span>Take a photo</span>
+                <input type="file" accept="image/*" capture="environment" onChange={add} />
+              </label>
+            )}
+            <label className="photo-add">
+              <Icon name={IS_APP ? 'plus' : 'camera'} size={28} />
+              <span>{IS_APP ? 'Choose photos' : photos.length ? 'Add more' : 'Add photos'}</span>
+              <input type="file" accept="image/*" multiple onChange={add} />
+            </label>
+          </>
         )}
       </div>
       {error || problem ? <p className="field-error" role="alert">{error ?? problem}</p> : <p className="field-hint">Up to {MAX_PHOTOS}. Sharp photos in daylight sell fastest.</p>}

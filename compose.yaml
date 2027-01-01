@@ -1,0 +1,21 @@
+# Runs Clear on your own computer: docker compose up --build, then open http://localhost:3000
+services:
+  web:
+    build: .
+    ports: ['3000:3000']
+    environment:
+      DATABASE_URL: postgres://clear:clear@db:5432/clear
+      # For trying it out only. Use your own number and password anywhere other people can reach.
+      ADMIN_PHONE: '0700000001'
+      ADMIN_PASSWORD: change-me-please
+      PAY_TILL: '000000'
+      PAY_NAME: Test till
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    image: postgres:16
+    environment: { POSTGRES_USER: clear, POSTGRES_PASSWORD: clear, POSTGRES_DB: clear }
+    volumes: ['data:/var/lib/postgresql/data']
+    healthcheck: { test: ['CMD', 'pg_isready', '-U', 'clear'], interval: 2s, retries: 30 }
+volumes:
+  data:

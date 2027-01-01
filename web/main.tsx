@@ -4,6 +4,7 @@ import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Outlet } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
+import { IS_APP } from './api.ts'
 import { Crash } from './components/Crash.tsx'
 import { Layout } from './components/Layout.tsx'
 import { Loading } from './components/Page.tsx'
@@ -56,6 +57,11 @@ const router = createBrowserRouter([
     ],
   },
 ])
+
+if (IS_APP) {
+  // Android's back button goes back a screen, and leaves the app only from the first one.
+  void import('@capacitor/app').then(({ App }) => App.addListener('backButton', ({ canGoBack }) => (canGoBack ? history.back() : App.minimizeApp())))
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

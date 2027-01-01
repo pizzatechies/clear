@@ -59,3 +59,19 @@ export async function migrate(db: Db): Promise<void> {
     }
   })
 }
+
+const NOT_UP_YET = new Set(['ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'EHOSTUNREACH', '57P03'])
+
+/** Hosts often start the server and its database together, and the database takes longer. */
+export async function waitForDb(db: Db, { forMs = 60_000, everyMs = 1000 } = {}): Promise<void> {
+  const giveUpAt = Date.now() + forMs
+  for (;;) {
+    try {
+      await db.query('select 1')
+      return
+    } catch (error) {
+      if (!NOT_UP_YET.has((error as { code?: string }).code ?? '') || Date.now() >= giveUpAt) throw error
+      await new Promise((done) => setTimeout(done, everyMs))
+    }
+  }
+}

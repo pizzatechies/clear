@@ -5,7 +5,7 @@
   "description": "Stock clearance marketplace for retailers, wholesalers and individuals",
   "type": "module",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=24"
   },
   "scripts": {
     "start": "node server/main.ts",
@@ -14,7 +14,9 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "vite build && node e2e/walkthrough.ts"
+    "e2e": "vite build && node e2e/walkthrough.ts",
+    "android": "node scripts/android.mjs",
+    "icons": "node scripts/icons.mjs --android"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
@@ -28,7 +30,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.1",
     "@capacitor/app": "^9.0.3",
+    "@capacitor/cli": "^9.2.1",
     "@capacitor/core": "^9.2.1",
     "@fontsource-variable/sofia-sans": "^6.0.1",
     "@fontsource-variable/sofia-sans-extra-condensed": "^6.0.1",

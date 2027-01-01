@@ -250,7 +250,7 @@ input::placeholder { color: #7d6f8c; opacity: 1; }
 .photo-main { position: absolute; inset: auto 0 0; padding: 5px 4px; border: 0; background: rgb(38 16 58 / 0.85); color: #fff; font-size: 0.9375rem; line-height: 1.2; text-align: center; }
 span.photo-main { background: var(--tag); color: var(--ink); font-weight: 700; }
 .photos .photo-add { position: relative; display: grid; place-content: center; justify-items: center; gap: 4px; aspect-ratio: 1; margin: 0; border: 2px dashed #8b7e99; border-radius: 6px; background: var(--paper); cursor: pointer; }
-.photo-add:first-child { grid-column: 1 / -1; aspect-ratio: 5 / 2; }
+.photo-add:first-child:last-child { grid-column: 1 / -1; aspect-ratio: 5 / 2; }
 .photo-add:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
 .photo-add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .preview { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }

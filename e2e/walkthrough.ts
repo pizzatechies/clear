@@ -3,9 +3,12 @@
  * the lock, a buyer pays and reaches the seller, an admin approves a typed code. Run with: npm run e2e
  */
 import { strict as assert } from 'node:assert'
-import { mkdir } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { mkdir, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import type { Mpesa } from '../server/mpesa.ts'
 import { CREDIT } from '../shared/catalog.ts'
 import { ADMIN, SHOP, startApp } from '../test/helpers.ts'
@@ -29,7 +32,8 @@ const mpesa: Mpesa = {
   query: async () => ({ state: 'pending' }),
 }
 
-const browser = await chromium.launch()
+// The Android flow's server would be on the internet. Here it is on this computer, which Chrome asks permission for.
+const browser = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks'] })
 const problems: string[] = []
 let step = 'start'
 setTimeout(() => {
@@ -47,7 +51,7 @@ async function serve(port: number, env: Record<string, string>, pay?: Mpesa) {
     const page = await context.newPage()
     page.setDefaultTimeout(8000)
     page.on('pageerror', (error: Error) => problems.push(`${page.url()}: ${error.message}`))
-    page.on('console', (m: { type(): string; text(): string }) => m.type() === 'error' && !/status of 4\d\d/.test(m.text()) && problems.push(`${page.url()}: ${m.text().slice(0, 300)}`))
+    page.on('console', (m: { type(): string; text(): string }) => m.type() === 'error' && !/status of 4\d\d|ERR_INTERNET_DISCONNECTED/.test(m.text()) && problems.push(`${page.url()}: ${m.text().slice(0, 300)}`))
     return page
   }
   const close = async () => {
@@ -218,6 +222,58 @@ async function paidByCode() {
   await close()
 }
 
+/**
+ * The same screens as the Android app carries them: loaded from the phone itself at https://localhost,
+ * talking to the server from there, signed in with a token instead of a cookie.
+ */
+async function insideTheAndroidApp() {
+  const appDir = fileURLToPath(new URL('../dist/app-test/', import.meta.url))
+  await promisify(execFile)('npx', ['vite', 'build', '--outDir', '../dist/app-test'], { env: { ...process.env, VITE_API_URL: 'http://localhost:4813' } })
+  const { open, close } = await serve(4813, { PAY_TILL: '555123' })
+  const page = await open(PHONE)
+  const types: Record<string, string> = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', svg: 'image/svg+xml' }
+  await page.route('https://localhost/**', async (route: any) => {
+    const { pathname } = new URL(route.request().url())
+    const file = /\.\w+$/.test(pathname) ? pathname : '/index.html'
+    await route.fulfill({ body: await readFile(join(appDir, file)), contentType: types[file.split('.').pop()!] ?? 'application/octet-stream' })
+  })
+  await page.goto('https://localhost/')
+  await page.getByText('No stock is listed yet').waitFor()
+  await check(page, 'app-browse')
+  await page.getByRole('link', { name: 'List your stock free' }).click()
+  await page.getByRole('link', { name: 'Start selling' }).click()
+  await signUp(page, 'Wafula', '0701222333')
+  await page.getByLabel('Individual').check()
+  await page.getByLabel('Name buyers will see').fill('Wafula')
+  await page.getByLabel('County').selectOption('Bungoma')
+  await page.getByLabel('Where to find you').fill('Kanduyi stage')
+  await page.getByRole('button', { name: 'Save and add a product' }).click()
+  assert.equal(await page.getByLabel('Take a photo').getAttribute('capture'), 'environment')
+  await page.getByLabel('Choose photos').setInputFiles({ name: 'sofa.jpg', mimeType: 'image/jpeg', buffer: await jpeg('sofa') })
+  await page.getByAltText('Photo 1').waitFor()
+  await check(page, 'app-add-product')
+  await page.getByLabel('Product name').fill('Three-seater sofa')
+  await page.getByLabel('Description').fill('Two years old, no tears.')
+  await page.getByLabel('Category').selectOption('furniture')
+  await page.getByLabel('How many you have').fill('1')
+  await page.getByLabel('Normal price').fill('42,000')
+  await page.getByLabel('Clearance price').fill('17,500')
+  await page.getByRole('button', { name: 'List it free' }).click()
+  await page.getByText('This is your listing, and buyers can see it.').waitFor()
+  await page.reload()
+  await page.getByText('This is your listing, and buyers can see it.').waitFor()
+
+  await page.context().setOffline(true)
+  await page.getByRole('link', { name: 'Account' }).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByText('No connection. Check your internet and try again.').waitFor()
+  await page.context().setOffline(false)
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+  assert.equal(await page.evaluate(() => localStorage.getItem('clear-token')), null)
+  await close()
+}
+
 async function moreStock(t: Awaited<ReturnType<typeof startApp>>) {
   const stock: [keyof typeof PICTURES, object, object][] = [
     ['basins', { title: 'Plastic basins, mixed colours', category: 'home', originalPrice: 350, price: 180, unit: 'piece', quantity: 240, minOrder: 6, closesOn: day(1) }, { kind: 'retailer', name: 'Juma Household', county: 'Mombasa' }],
@@ -237,9 +293,12 @@ async function moreStock(t: Awaited<ReturnType<typeof startApp>>) {
 }
 
 try {
-  await Promise.all([paidInTheApp(), paidByCode()])
+  await Promise.all([paidInTheApp(), paidByCode(), insideTheAndroidApp()])
   assert.deepEqual(problems, [], 'the browser reported errors')
   console.log('Walk-through passed')
+} catch (error) {
+  console.error(`After ${step}:`, error, problems)
+  process.exit(1)
 } finally {
   await browser.close()
 }
