@@ -9,19 +9,23 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import sharp from 'sharp'
+import { asForm, SHOPS, STOCK } from '../demo/stock.ts'
 import type { Mpesa } from '../server/mpesa.ts'
 import { CREDIT } from '../shared/catalog.ts'
 import { ADMIN, SHOP, startApp } from '../test/helpers.ts'
-import { jpeg, PICTURES } from './pictures.ts'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const shots = fileURLToPath(new URL('./shots/', import.meta.url))
 await mkdir(shots, { recursive: true })
 const webDir = fileURLToPath(new URL('../dist/web', import.meta.url))
+const SAMPLES = STOCK.slice(0, 14)
+const photograph = (name: string) => readFile(new URL(`../demo/photos/${name}.jpg`, import.meta.url))
+/** As big as a phone camera makes them. */
+const fromCamera = async (name: string) => sharp(await photograph(name)).resize(3000).jpeg().toBuffer()
 
 const PHONE = { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }
 const DESK = { viewport: { width: 1280, height: 860 } }
-const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
 
 const pushed: string[] = []
 const mpesa: Mpesa = {
@@ -104,8 +108,8 @@ async function paidInTheApp() {
   await seller.getByRole('button', { name: 'Save and add a product' }).click()
 
   await seller.locator('input[type=file]').setInputFiles([
-    { name: 'a.jpg', mimeType: 'image/jpeg', buffer: await jpeg('flour', 3000) },
-    { name: 'b.jpg', mimeType: 'image/jpeg', buffer: await jpeg('basins', 3000) },
+    { name: 'a.jpg', mimeType: 'image/jpeg', buffer: await fromCamera('rice-1') },
+    { name: 'b.jpg', mimeType: 'image/jpeg', buffer: await fromCamera('beans-1') },
   ])
   await seller.getByAltText('Photo 2').waitFor()
   await seller.getByLabel('Product name').fill('Maize flour 2kg, bales of 12')
@@ -136,22 +140,23 @@ async function paidInTheApp() {
 
   const visitor = await open(DESK)
   await visitor.goto('/')
-  await visitor.getByText('Maize flour 2kg').waitFor()
+  await visitor.getByText(`${SAMPLES.length + 1} listings`).waitFor()
+  await visitor.getByRole('region', { name: 'Biggest price cuts' }).waitFor()
   await check(visitor, 'desk-browse')
-  await visitor.getByLabel('Search stock').fill('sofa')
+  await visitor.getByLabel('Search stock').fill('armchair')
   await visitor.getByRole('button', { name: 'Search' }).click()
   await visitor.getByText(/^1 listing/).waitFor()
   await visitor.getByRole('button', { name: 'Clear filters' }).click()
-  await visitor.getByText('7 listings').waitFor()
+  await visitor.getByText(`${SAMPLES.length + 1} listings`).waitFor()
   await visitor.goto(productUrl)
   await check(visitor, 'desk-product-locked')
   assert.ok(!(await visitor.content()).includes('Mama Njeri'), 'the seller is hidden from a visitor')
 
   const buyer = await open(PHONE)
   await buyer.goto('/')
-  await buyer.getByText('Maize flour 2kg').waitFor()
+  await buyer.getByText('Maize flour 2kg').first().waitFor()
   await check(buyer, 'phone-browse')
-  await buyer.getByText('Maize flour 2kg').click()
+  await buyer.getByText('Maize flour 2kg').first().click()
   await check(buyer, 'phone-product-locked')
   await buyer.getByRole('link', { name: 'See this seller for KSh 50' }).click()
   await signUp(buyer, 'Otieno', '0712345678')
@@ -259,7 +264,7 @@ async function insideTheAndroidApp() {
   await page.getByLabel('Where to find you').fill('Kanduyi stage')
   await page.getByRole('button', { name: 'Save and add a product' }).click()
   assert.equal(await page.getByLabel('Take a photo').getAttribute('capture'), 'environment')
-  await page.getByLabel('Choose photos').setInputFiles({ name: 'sofa.jpg', mimeType: 'image/jpeg', buffer: await jpeg('sofa') })
+  await page.getByLabel('Choose photos').setInputFiles({ name: 'sofa.jpg', mimeType: 'image/jpeg', buffer: await fromCamera('armchair-1') })
   await page.getByAltText('Photo 1').waitFor()
   await check(page, 'app-add-product')
   await page.getByLabel('Product name').fill('Three-seater sofa')
@@ -284,20 +289,19 @@ async function insideTheAndroidApp() {
   await close()
 }
 
+/** Enough of the sample stock for the rows on the home screen to show. */
 async function moreStock(t: Awaited<ReturnType<typeof startApp>>) {
-  const stock: [keyof typeof PICTURES, object, object][] = [
-    ['basins', { title: 'Plastic basins, mixed colours', category: 'home', originalPrice: 350, price: 180, unit: 'piece', quantity: 240, minOrder: 6, closesOn: day(1) }, { kind: 'retailer', name: 'Juma Household', county: 'Mombasa' }],
-    ['shoes', { title: 'Boys’ black school shoes, sizes 30 to 38', category: 'shoes', originalPrice: 1800, price: 950, unit: 'pair', quantity: 64, minOrder: 1, closesOn: day(9) }, { kind: 'retailer', name: 'Bata corner', county: 'Kisumu' }],
-    ['tiles', { title: 'Floor tiles 40 x 40, end of line', category: 'hardware', originalPrice: 1450, price: 870, unit: 'box', quantity: 118, minOrder: 5, closesOn: day(30) }, { name: 'Kariobangi Tiles', county: 'Kiambu' }],
-    ['sofa', { title: 'Three-seater sofa, moving house', category: 'furniture', condition: 'used', originalPrice: 42000, price: 17500, unit: 'piece', quantity: 1, minOrder: 1, closesOn: day(4) }, { kind: 'individual', name: 'Faith', county: 'Nairobi' }],
-    ['radio', { title: 'Bluetooth radio, opened boxes', category: 'electronics', condition: 'open_box', originalPrice: 5500, price: 3200, unit: 'piece', quantity: 35, minOrder: 1, closesOn: day(6) }, { name: 'Luthuli Electronics', county: 'Nairobi' }],
-    ['dresses', { title: 'Cotton dresses, last season', category: 'clothing', originalPrice: 1200, price: 450, unit: 'piece', quantity: 300, minOrder: 10, closesOn: day(12) }, { name: 'Eastleigh Fashions', county: 'Nairobi' }],
-  ]
-  for (const [picture, product, shop] of stock) {
-    const client = await t.signUp('Seller')
-    await client.put('/api/me/seller', { ...SHOP, ...shop })
-    const photo = await client.post('/api/photos', await jpeg(picture, 900), { 'content-type': 'image/jpeg' })
-    const res = await client.post('/api/products', { description: 'Clearing to make room.', condition: 'new', photos: [photo.body.id], ...product })
+  const clients = new Map<string, Awaited<ReturnType<typeof t.signUp>>>()
+  for (const sample of SAMPLES) {
+    let client = clients.get(sample.shop)
+    if (!client) {
+      const { owner, verified: _verified, ...shop } = SHOPS[sample.shop]
+      client = await t.signUp(owner)
+      await client.put('/api/me/seller', { ...SHOP, ...shop })
+      clients.set(sample.shop, client)
+    }
+    const photo = await client.post('/api/photos', await photograph(`${sample.id}-1`), { 'content-type': 'image/jpeg' })
+    const res = await client.post('/api/products', { ...asForm(sample), photos: [photo.body.id] })
     assert.equal(res.status, 200, JSON.stringify(res.body))
   }
 }

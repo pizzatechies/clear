@@ -49,6 +49,9 @@ export async function api<T = unknown>(path: string, { method = 'GET', body }: O
 
 export const forgetToken = () => localStorage.removeItem(TOKEN)
 
+/** The address of a listing, for sharing. */
+export const listingUrl = (id: string) => `${SITE_URL}/p/${id}`
+
 export const photoUrl = (id: string, size: 'full' | 'thumb' = 'full') => `${API_URL}/photos/${id}${size === 'thumb' ? '/thumb' : ''}`
 
 // Keeps the last answer for each address, so going back to a list shows it at once and keeps its place.

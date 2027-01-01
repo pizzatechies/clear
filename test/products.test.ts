@@ -105,6 +105,32 @@ describe('uploading stock', () => {
   })
 })
 
+describe('the rows on the home screen', () => {
+  test('a short list can be asked for, and still says how many there are', async () => {
+    const njeri = await seller()
+    for (const price of [150, 120, 90]) await list(njeri, { price })
+    const { body } = await t.guest.get('/api/products?sort=discount&limit=2')
+    expect(body.items.map((item: { price: number }) => item.price)).toEqual([90, 120])
+    expect(body).toMatchObject({ total: 3, pages: 2 })
+    expect((await t.guest.get('/api/products?sort=discount&limit=2&page=2')).body.items).toHaveLength(1)
+  })
+
+  test.each(['0', '-3', '5000', 'lots'])('a limit of %s is ignored', async (limit) => {
+    await list(await seller())
+    expect((await t.guest.get(`/api/products?limit=${limit}`)).body).toMatchObject({ total: 1, pages: 1, items: [{ title: expect.any(String) }] })
+  })
+
+  test('a listing says when it went up, and editing it does not make it look new', async () => {
+    const njeri = await seller()
+    const id = await list(njeri)
+    await t.db.query(`update products set created_at = now() - interval '3 days' where id = $1`, [id])
+    await njeri.put(`/api/products/${id}`, product({ price: 110 }))
+    const days = (iso: string) => Math.round((Date.now() - Date.parse(iso)) / 86_400_000)
+    expect(days((await t.guest.get(`/api/products/${id}`)).body.listedAt)).toBe(3)
+    expect(days((await t.guest.get('/api/products')).body.items[0].listedAt)).toBe(3)
+  })
+})
+
 describe('who sees the seller', () => {
   const secrets = ['Mama Njeri', '254722111222', '254733444555', 'Kamukunji']
   const leaks = (body: unknown) => secrets.filter((secret) => JSON.stringify(body).includes(secret))

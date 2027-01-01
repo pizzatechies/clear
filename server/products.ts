@@ -1,13 +1,13 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import {
-  CATEGORIES, type Category, CONDITIONS, type Condition, COUNTIES, MAX_PHOTOS, percentOff, REPORT_REASONS,
+  CATEGORIES, type Category, type Condition, COUNTIES, percentOff, REPORT_REASONS,
   type ReportReason, SELLER_KINDS, type SellerKind, type Sort, SORTS,
 } from '../shared/catalog.ts'
 import { requireUser, type User } from './auth.ts'
 import type { Db } from './db.ts'
+import { ProductInput } from './forms.ts'
 import { HttpError, parse, parseId } from './http.ts'
-import { hasContactDetails } from './rules.ts'
 
 const PAGE_SIZE = 24
 const keys = <T extends string>(labels: Record<T, string>) => Object.keys(labels) as T[]
@@ -15,30 +15,6 @@ const keys = <T extends string>(labels: Record<T, string>) => Object.keys(labels
 const TODAY = `(now() at time zone 'Africa/Nairobi')::date`
 /** The one definition of what the public may see. */
 export const PUBLIC = `p.status = 'active' and p.closes_on >= ${TODAY} and not u.is_blocked`
-
-const nairobiDay = (offset: number) => new Date(Date.now() + 3 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10)
-
-const NO_CONTACTS = 'Leave out phone numbers, links and handles. Subscribed buyers get your number from your seller profile.'
-const shillings = (message: string) =>
-  z.number(message).int('Use whole shillings').min(1, message).max(50_000_000, 'That price is too high')
-const count = (message: string) => z.number(message).int('Use a whole number').min(1, message).max(10_000_000, 'That number is too high')
-
-const ProductInput = z
-  .object({
-    title: z.string('Name the product').trim().min(3, 'Name the product').max(90, 'Use 90 characters or fewer').refine((v) => !hasContactDetails(v), NO_CONTACTS),
-    description: z.string('Describe the stock').trim().min(1, 'Describe the stock').max(2000, 'Use 2,000 characters or fewer').refine((v) => !hasContactDetails(v), NO_CONTACTS),
-    category: z.enum(keys(CATEGORIES), 'Choose a category'),
-    condition: z.enum(keys(CONDITIONS), 'Choose the condition'),
-    originalPrice: shillings('Enter the normal price'),
-    price: shillings('Enter the clearance price'),
-    unit: z.string('Say what one unit is').trim().min(1, 'Say what one unit is').max(20, 'Use 20 characters or fewer').refine((v) => !hasContactDetails(v), NO_CONTACTS),
-    quantity: count('Enter how many you have'),
-    minOrder: count('Enter the fewest a buyer can take'),
-    closesOn: z.iso.date('Choose a closing date').refine((v) => v >= nairobiDay(0), 'Choose today or a later date').refine((v) => v <= nairobiDay(365), 'Choose a date within a year'),
-    photos: z.array(z.uuid('A photo did not upload properly. Add it again.')).max(MAX_PHOTOS, `Use up to ${MAX_PHOTOS} photos`),
-  })
-  .refine((p) => p.price < p.originalPrice, { path: ['price'], error: 'The clearance price must be lower than the normal price' })
-  .refine((p) => p.minOrder <= p.quantity, { path: ['minOrder'], error: 'This is more than you have in stock' })
 
 const ListQuery = z.object({
   q: z.string().trim().max(100).catch(''),
@@ -48,6 +24,7 @@ const ListQuery = z.object({
   maxPrice: z.coerce.number().int().positive().max(2_000_000_000).optional().catch(undefined),
   sort: z.enum(keys(SORTS)).catch('newest'),
   page: z.coerce.number().int().min(1).max(10_000).catch(1),
+  limit: z.coerce.number().int().min(1).max(PAGE_SIZE).catch(PAGE_SIZE),
 })
 
 const ORDER: Record<Sort, string> = {
@@ -93,6 +70,7 @@ export const toCard = (row: CardRow) => ({
   quantity: row.quantity,
   minOrder: row.min_order,
   closesOn: row.closes_on,
+  listedAt: row.created_at,
   status: row.status,
   photo: row.photo,
   kind: row.kind,
@@ -136,12 +114,12 @@ export function productRoutes(app: FastifyInstance, { db }: { db: Db }) {
     const [[counted], rows] = await Promise.all([
       db.query<{ total: number }>(`select count(*)::int as total ${FROM} where ${condition}`, params),
       db.query<CardRow>(
-        `select ${CARD} ${FROM} where ${condition} order by ${ORDER[query.sort]}, p.id limit ${PAGE_SIZE} offset ${(query.page - 1) * PAGE_SIZE}`,
+        `select ${CARD} ${FROM} where ${condition} order by ${ORDER[query.sort]}, p.id limit ${query.limit} offset ${(query.page - 1) * query.limit}`,
         params,
       ),
     ])
     const total = counted!.total
-    return { items: rows.map(toCard), total, page: query.page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) }
+    return { items: rows.map(toCard), total, page: query.page, pages: Math.max(1, Math.ceil(total / query.limit)) }
   })
 
   app.get('/api/products/:id', async (request) => {

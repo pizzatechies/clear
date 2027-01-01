@@ -42,6 +42,7 @@ export type Card = {
   quantity: number
   minOrder: number
   closesOn: string
+  listedAt: string
   status: 'active' | 'closed' | 'sold' | 'removed'
   photo: string | null
   kind: SellerKind

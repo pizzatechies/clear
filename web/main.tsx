@@ -2,7 +2,7 @@ import './fonts.css'
 import './styles.css'
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createBrowserRouter, Outlet } from 'react-router'
+import { createBrowserRouter, createHashRouter, Outlet } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { IS_APP } from './api.ts'
 import { Crash } from './components/Crash.tsx'
@@ -27,7 +27,9 @@ const Terms = lazy(() => import('./pages/Info.tsx').then((m) => ({ default: m.Te
 const Privacy = lazy(() => import('./pages/Info.tsx').then((m) => ({ default: m.Privacy })))
 const NotFound = lazy(() => import('./pages/Info.tsx').then((m) => ({ default: m.NotFound })))
 
-const router = createBrowserRouter([
+// The demo is one file at an address of its own, so its pages come after a #.
+const createRouter = import.meta.env.VITE_HASH_ROUTES ? createHashRouter : createBrowserRouter
+const router = createRouter([
   {
     element: <Layout />,
     errorElement: <Crash />,

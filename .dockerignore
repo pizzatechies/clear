@@ -4,6 +4,7 @@ node_modules
 dist
 android
 docs
+demo
 e2e
 test
 .env*

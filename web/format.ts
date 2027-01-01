@@ -24,6 +24,19 @@ export function closing(date: string): string {
   return `Closes ${new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}`
 }
 
+export function listed(iso: string, now = Date.now()): string {
+  const minutes = Math.floor((now - Date.parse(iso)) / 60_000)
+  const hours = Math.floor(minutes / 60)
+  const days = Math.floor(hours / 24)
+  const ago = (n: number, unit: string) => `Listed ${n} ${unit}${n === 1 ? '' : 's'} ago`
+  if (minutes < 1) return 'Listed just now'
+  if (hours < 1) return ago(minutes, 'minute')
+  if (days < 1) return ago(hours, 'hour')
+  if (days === 1) return 'Listed yesterday'
+  if (days < 14) return ago(days, 'day')
+  return `Listed ${new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Nairobi' })}`
+}
+
 export function showTime(iso: string): string {
   return new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Nairobi' })
 }

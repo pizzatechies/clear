@@ -88,6 +88,15 @@ Change your admin password on the Account page. Changing `ADMIN_PASSWORD` in you
 forget it, set `ADMIN_PHONE` to a different number and restart: that number becomes an admin with the password in
 `ADMIN_PASSWORD`.
 
+## The demo website
+
+`npm run demo` builds a demo into `dist/demo`: the real screens with made-up sellers and stock, which answers its own requests inside the page.
+Visitors can switch between visitor, buyer, seller and admin. Nothing they type is sent anywhere, no money moves, and calls and WhatsApp
+messages are stopped. It is plain files, so any web host can serve it.
+
+The sample stock lives in `demo/` and never goes into the real app or its database. The photographs are free to use; `demo/photos/SOURCES.md`
+says where each one comes from.
+
 ## Working on the code
 
 ```bash
@@ -105,3 +114,4 @@ Or with Node 24 and your own PostgreSQL: `npm install`, set `DATABASE_URL`, then
 | `android/` | The Android project |
 | `npm test` | Server tests. Needs PostgreSQL; set `TEST_DATABASE_URL` if it is not at the default address |
 | `npm run e2e` | A walk through the whole app in a real browser. Needs [Playwright](https://playwright.dev) |
+| `npm run demo:check` | The same for the demo website |

@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { CATEGORIES, CONDITIONS, REPORT_REASONS, SELLER_KINDS } from '../../shared/catalog.ts'
-import { api, type ApiError, photoUrl, SITE_URL, useData } from '../api.ts'
+import { api, type ApiError, listingUrl, photoUrl, useData } from '../api.ts'
 import { Field, FormError, Options, useSubmit } from '../components/Form.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { Loading, Problem, useTitle } from '../components/Page.tsx'
 import { PriceTag } from '../components/PriceTag.tsx'
 import { NoPhoto } from '../components/ProductCard.tsx'
-import { amount, closing, ksh, showPhone } from '../format.ts'
+import { Shelf } from '../components/Shelf.tsx'
+import { amount, closing, ksh, listed, showPhone } from '../format.ts'
 import { useSession } from '../session.tsx'
 import type { Product as ProductType } from '../types.ts'
 
@@ -28,36 +29,42 @@ export function Product() {
   const { price, originalPrice, unit, quantity, minOrder } = product
 
   return (
-    <article className="wrap product">
-      <Gallery photos={product.photos} title={product.title} />
-      <div className="product-main">
-        {product.mine && (
-          <p className="notice">
-            {product.status === 'active' ? 'This is your listing, and buyers can see it.' : 'This is your listing. Buyers cannot see it now.'}{' '}
-            <Link to={`/sell/edit/${product.id}`}>Edit it</Link>
+    <>
+      <article className="wrap product">
+        <Gallery photos={product.photos} title={product.title} />
+        <div className="product-main">
+          {product.mine && (
+            <p className="notice">
+              {product.status === 'active' ? 'This is your listing, and buyers can see it.' : 'This is your listing. Buyers cannot see it now.'}{' '}
+              <Link to={`/sell/edit/${product.id}`}>Edit it</Link>
+            </p>
+          )}
+          {user?.isAdmin && !product.mine && <AdminPanel product={product} onChange={reload} />}
+          <h1>{product.title}</h1>
+          <p className="listed">{listed(product.listedAt)} in {product.county}</p>
+          <PriceTag price={price} original={originalPrice} large />
+          <p className="saving">
+            For one {unit}. You save {ksh(originalPrice - price)}, {product.percentOff}% off.
           </p>
-        )}
-        {user?.isAdmin && !product.mine && <AdminPanel product={product} onChange={reload} />}
-        <h1>{product.title}</h1>
-        <PriceTag price={price} original={originalPrice} large />
-        <p className="saving">
-          For one {unit}. You save {ksh(originalPrice - price)}, {product.percentOff}% off.
-        </p>
-        <SellerPanel product={product} />
-        <dl className="facts">
-          <div><dt>In stock</dt><dd>{amount(quantity, unit)}</dd></div>
-          <div><dt>Smallest order</dt><dd>{amount(minOrder, unit)}, {ksh(minOrder * price)}</dd></div>
-          <div><dt>Condition</dt><dd>{CONDITIONS[product.condition]}</dd></div>
-          <div><dt>Clearance ends</dt><dd>{closing(product.closesOn)}</dd></div>
-          <div><dt>Category</dt><dd><Link to={`/?category=${product.category}`}>{CATEGORIES[product.category]}</Link></dd></div>
-        </dl>
-        <p className="description">{product.description}</p>
-        <div className="product-actions">
-          <ShareButton product={product} />
-          {!product.mine && <ReportButton id={product.id} />}
+          <SellerPanel product={product} />
+          <dl className="facts">
+            <div><dt>In stock</dt><dd>{amount(quantity, unit)}</dd></div>
+            <div><dt>Smallest order</dt><dd>{amount(minOrder, unit)}, {ksh(minOrder * price)}</dd></div>
+            <div><dt>Condition</dt><dd>{CONDITIONS[product.condition]}</dd></div>
+            <div><dt>Clearance ends</dt><dd>{closing(product.closesOn)}</dd></div>
+            <div><dt>Category</dt><dd><Link to={`/?category=${product.category}`}>{CATEGORIES[product.category]}</Link></dd></div>
+          </dl>
+          <p className="description">{product.description}</p>
+          <div className="product-actions">
+            <ShareButton product={product} />
+            {!product.mine && <ReportButton id={product.id} />}
+          </div>
         </div>
+      </article>
+      <div className="wrap">
+        <Shelf title={`More in ${CATEGORIES[product.category].toLowerCase()}`} query={`category=${product.category}`} without={product.id} />
       </div>
-    </article>
+    </>
   )
 }
 
@@ -103,7 +110,7 @@ function SellerPanel({ product }: { product: ProductType }) {
     )
   }
 
-  const message = `Hello, I saw "${product.title}" on Clear for ${ksh(product.price)} per ${product.unit}. Is it still available? ${SITE_URL}/p/${product.id}`
+  const message = `Hello, I saw "${product.title}" on Clear for ${ksh(product.price)} per ${product.unit}. Is it still available? ${listingUrl(product.id)}`
   return (
     <section className="seller" aria-label="Seller">
       <h2>{seller.name} {badge}</h2>
@@ -135,7 +142,7 @@ function AdminPanel({ product, onChange }: { product: ProductType; onChange: () 
 
 function ShareButton({ product }: { product: ProductType }) {
   const [copied, setCopied] = useState(false)
-  const url = `${SITE_URL}/p/${product.id}`
+  const url = listingUrl(product.id)
   async function share() {
     try {
       if (navigator.share) return await navigator.share({ title: product.title, text: `${product.title}, ${ksh(product.price)} on Clear`, url })

@@ -1,8 +1,8 @@
 import { timingSafeEqual } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { MAX_DAYS } from '../shared/catalog.ts'
-import { phoneField, requireUser } from './auth.ts'
+import { requireUser } from './auth.ts'
+import { Manual, Push } from './forms.ts'
 import type { Config } from './config.ts'
 import type { Db } from './db.ts'
 import { HttpError, parse, parseId } from './http.ts'
@@ -64,15 +64,6 @@ export async function sweepPayments(db: Db, mpesa: Mpesa): Promise<void> {
   )
 }
 
-const days = z.number('Choose how many days').int('Choose a whole number of days').min(1, 'Choose at least one day').max(MAX_DAYS, `Choose up to ${MAX_DAYS} days`)
-const Push = z.object({ days, phone: phoneField('Enter the M-Pesa number to charge, like 0712 345 678') })
-const Manual = z.object({
-  days,
-  code: z
-    .string('Enter the M-Pesa code')
-    .transform((value) => value.replace(/\s/g, '').toUpperCase())
-    .refine((value) => /^[A-Z0-9]{10}$/.test(value), 'An M-Pesa code is 10 letters and numbers, like TAB1X2Y3Z4'),
-})
 const Notification = z.object({
   Body: z.object({
     stkCallback: z.object({

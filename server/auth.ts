@@ -1,9 +1,10 @@
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { COUNTIES, SELLER_KINDS, type SellerKind } from '../shared/catalog.ts'
+import type { SellerKind } from '../shared/catalog.ts'
 import type { Config } from './config.ts'
 import type { Db } from './db.ts'
+import { ChangePassword, Login, Register, Reset, SellerProfile } from './forms.ts'
 import { HttpError, parse } from './http.ts'
 import { normalizePhone } from './phone.ts'
 
@@ -120,28 +121,6 @@ export function requireAdmin(request: FastifyRequest): User {
   if (!user.isAdmin) throw new HttpError(403, 'Only an admin can do that')
   return user
 }
-
-const name = z.string('Enter your name').trim().min(1, 'Enter your name').max(60, 'Use 60 characters or fewer')
-const password = z.string('Enter a password').min(8, 'Use at least 8 characters').max(200, 'Use 200 characters or fewer')
-export const phoneField = (message = 'Enter a Kenyan mobile number, like 0712 345 678') =>
-  z.string(message).transform((value, ctx) => {
-    const phone = normalizePhone(value)
-    if (!phone) ctx.addIssue({ code: 'custom', message })
-    return phone ?? z.NEVER
-  })
-
-const Register = z.object({ name, phone: phoneField(), password })
-const Login = z.object({ phone: phoneField(), password: z.string('Enter your password').min(1, 'Enter your password').max(200) })
-const Reset = z.object({ phone: phoneField(), code: z.string('Enter the reset code').trim().min(1, 'Enter the reset code'), password })
-const ChangePassword = z.object({ current: z.string('Enter your current password'), password })
-const SellerProfile = z.object({
-  kind: z.enum(Object.keys(SELLER_KINDS) as SellerKind[], 'Choose retailer, wholesaler or individual'),
-  name: z.string('Enter the name buyers should see').trim().min(2, 'Enter the name buyers should see').max(80, 'Use 80 characters or fewer'),
-  phone: phoneField(),
-  whatsapp: z.union([z.literal('').transform(() => null), z.null(), phoneField('Enter a WhatsApp number like 0712 345 678, or leave it empty')]).optional(),
-  county: z.enum(COUNTIES, 'Choose your county'),
-  area: z.string('Say where buyers can find you').trim().min(2, 'Say where buyers can find you').max(120, 'Use 120 characters or fewer'),
-})
 
 /** Limits by the phone being tried: many people share one address on mobile networks. */
 const perPhone = {

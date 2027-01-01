@@ -6,12 +6,15 @@ import { Options } from '../components/Form.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { Problem, useTitle } from '../components/Page.tsx'
 import { ProductCard } from '../components/ProductCard.tsx'
+import { Shelf } from '../components/Shelf.tsx'
 import { ksh } from '../format.ts'
 import { useSession } from '../session.tsx'
 import type { Card } from '../types.ts'
 
 type Listing = { items: Card[]; total: number; page: number; pages: number }
 const FILTERS = ['q', 'category', 'county', 'kind', 'maxPrice']
+/** Below this the rows on the home screen would only repeat the same few listings. */
+const ENOUGH_FOR_SHELVES = 12
 
 export function Browse() {
   useTitle('Clearance stock straight from the seller')
@@ -47,6 +50,7 @@ export function Browse() {
     change({ q: words.trim(), maxPrice: most.replace(/\D/g, '') })
   }
   const filtered = FILTERS.some((name) => params.has(name))
+  const shelves = params.size === 0 && !!data && data.total >= ENOUGH_FOR_SHELVES
   const narrowed = ['county', 'kind', 'maxPrice', 'sort'].filter((name) => params.has(name)).length
 
   return (
@@ -68,12 +72,22 @@ export function Browse() {
       </section>
 
       <div className="wrap">
-        <nav className="chips" aria-label="Categories">
-          <button aria-pressed={!value('category')} onClick={() => change({ category: '' })}>All stock</button>
+        <nav className="categories" aria-label="Categories">
           {Object.entries(CATEGORIES).map(([key, label]) => (
-            <button key={key} aria-pressed={value('category') === key} onClick={() => change({ category: value('category') === key ? '' : key })}>{label}</button>
+            <button key={key} aria-pressed={value('category') === key} onClick={() => change({ category: value('category') === key ? '' : key })}>
+              <img src={`${import.meta.env.BASE_URL}categories/${key}.jpg`} alt="" width="76" height="76" />
+              <span>{label}</span>
+            </button>
           ))}
         </nav>
+
+        {shelves && (
+          <>
+            <Shelf title="Closing soon" query="sort=closing" />
+            <Shelf title="Biggest price cuts" query="sort=discount" />
+            <h2 className="all-stock">All stock</h2>
+          </>
+        )}
 
         <button className="button quiet filters-toggle" aria-expanded={open} aria-controls="filters" onClick={() => setOpen(!open)}>
           {open ? 'Hide filters' : 'Filter and sort'}{narrowed > 0 && ` (${narrowed})`}
