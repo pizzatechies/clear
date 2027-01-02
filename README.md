@@ -18,7 +18,9 @@ plus $0.05 a month for each GB of backups.
 1. Sign in to the [AWS console](https://console.aws.amazon.com) and choose the Frankfurt region. Lightsail is not offered in Cape Town.
 2. Open CloudFormation, then Create stack, With new resources, Upload a template file, and choose
    [deploy/aws/clear.yaml](deploy/aws/clear.yaml).
-3. Name the stack `clear`, fill in your web address, admin phone and password, help number and till, then create it.
+3. Name the stack `clear`, fill in your web address, admin phone, help number and till, then create it. If you leave the admin password
+   empty, the server makes one: choose Connect using SSH on the server in Lightsail and run `sudo grep ADMIN_PASSWORD /etc/clear/clear.env`.
+   Change it on the app's Account page after you first sign in.
 4. When it finishes, the Outputs tab shows a number such as `3.120.0.10`. In your domain's DNS settings, add an A record for your
    web address with that number. The site opens a few minutes later.
 

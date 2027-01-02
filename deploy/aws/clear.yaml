@@ -38,21 +38,24 @@ Parameters:
   AdminPassword:
     Type: String
     NoEcho: true
-    MinLength: 10
-    MaxLength: 64
-    AllowedPattern: '[A-Za-z0-9_.@-]+'
-    Description: At least 10 characters. Letters, numbers and _ . @ - only.
+    Default: ''
+    AllowedPattern: '([A-Za-z0-9_.@-]{10,64})?'
+    Description: At least 10 letters, numbers or _ . @ -. Leave it empty and the server makes one, which you can read there.
+    ConstraintDescription: At least 10 characters. Letters, numbers and _ . @ - only.
   SupportPhone:
     Type: String
     AllowedPattern: '(0|\+?254)[17][0-9]{8}'
     ConstraintDescription: A Kenyan mobile number, such as 0712345678.
   PayTill:
     Type: String
-    AllowedPattern: '[0-9]{5,8}'
+    Default: ''
+    AllowedPattern: '([0-9]{5,8})?'
+    Description: Leave it empty if you have none yet. Nobody can subscribe until you add one on the server.
     ConstraintDescription: The numbers of your till only.
   PayName:
     Type: String
-    AllowedPattern: '[A-Za-z0-9 .&-]{1,60}'
+    Default: ''
+    AllowedPattern: '[A-Za-z0-9 .&-]{0,60}'
 
 Resources:
   Server:

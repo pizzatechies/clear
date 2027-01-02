@@ -17,7 +17,10 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y git docker.io docker-buildx docker-compose-v2
 
-grep -q '^POSTGRES_PASSWORD=' "$settings" || echo "POSTGRES_PASSWORD=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')" >> "$settings"
+random() { od -An "-N$1" -tx1 /dev/urandom | tr -d ' \n'; }
+grep -q '^POSTGRES_PASSWORD=.' "$settings" || echo "POSTGRES_PASSWORD=$(random 24)" >> "$settings"
+# Used once, to create the admin account. It can be changed in the app afterwards.
+grep -q '^ADMIN_PASSWORD=.' "$settings" || sed -i "s/^ADMIN_PASSWORD=$/ADMIN_PASSWORD=$(random 8)/" "$settings"
 
 ln -sf /opt/clear/deploy/aws/update.sh /usr/local/bin/clear-update
 chmod +x /opt/clear/deploy/aws/update.sh
