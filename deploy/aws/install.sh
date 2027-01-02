@@ -1,6 +1,8 @@
 #!/bin/sh
 # Sets up a new Ubuntu server for Clear. Needs /etc/clear/clear.env, which clear.yaml writes. Safe to run again.
 set -eu
+# Not set while a server starts for the first time.
+export HOME=/root
 settings=/etc/clear/clear.env
 chmod 600 "$settings"
 
@@ -14,8 +16,12 @@ if [ ! -f /swapfile ]; then
 fi
 
 export DEBIAN_FRONTEND=noninteractive
-apt-get update
-apt-get install -y git docker.io docker-buildx docker-compose-v2
+tries=0
+until apt-get update && apt-get install -y git docker.io docker-buildx docker-compose-v2; do
+  tries=$((tries + 1))
+  [ "$tries" -lt 10 ]
+  sleep 20
+done
 
 random() { od -An "-N$1" -tx1 /dev/urandom | tr -d ' \n'; }
 grep -q '^POSTGRES_PASSWORD=.' "$settings" || echo "POSTGRES_PASSWORD=$(random 24)" >> "$settings"

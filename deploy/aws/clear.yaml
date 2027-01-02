@@ -61,7 +61,8 @@ Resources:
   Server:
     Type: AWS::Lightsail::Instance
     # The stock, the people and the payments are on this server, so removing the stack leaves it running.
-    DeletionPolicy: Retain
+    # Only a first try that fails is cleaned away.
+    DeletionPolicy: RetainExceptOnCreate
     UpdateReplacePolicy: Retain
     Properties:
       InstanceName: clear
@@ -90,12 +91,13 @@ Resources:
         PAY_NAME=${PayName}
         SETTINGS
         export DEBIAN_FRONTEND=noninteractive
-        apt-get update && apt-get install -y git
+        # A new server is often busy with its own updates, and then the first tries are refused.
+        for try in 1 2 3 4 5 6 7 8 9 10; do apt-get update && apt-get install -y git && break; sleep 20; done
         git clone --depth 1 https://github.com/pizzatechies/clear /opt/clear
         sh /opt/clear/deploy/aws/install.sh > /var/log/clear-install.log 2>&1
   ServerIp:
     Type: AWS::Lightsail::StaticIp
-    DeletionPolicy: Retain
+    DeletionPolicy: RetainExceptOnCreate
     UpdateReplacePolicy: Retain
     Properties:
       StaticIpName: clear
